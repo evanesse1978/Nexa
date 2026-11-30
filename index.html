@@ -438,6 +438,16 @@
     </script>
     
     <style>
+
+        /* Checkbox "Cliente avvisato": più grande, leggibile e con stato evidente */
+        .notice-check-wrap { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:9px; border:2px solid rgba(148,163,184,.45); transition:all .15s ease; }
+        .notice-check-box { width:23px !important; height:23px !important; min-width:23px; min-height:23px; accent-color:#10b981; cursor:default; }
+        .notice-check-done { background:rgba(16,185,129,.20); border-color:#10b981; box-shadow:0 0 0 2px rgba(16,185,129,.10), 0 0 12px rgba(16,185,129,.18); }
+        .notice-check-empty { background:rgba(239,68,68,.08); border-color:rgba(239,68,68,.50); }
+        .notice-check-empty .notice-check-box { accent-color:#ef4444; }
+        .theme-light .notice-check-done { background:#d1fae5 !important; border-color:#059669 !important; box-shadow:0 0 0 2px rgba(5,150,105,.12) !important; }
+        .theme-light .notice-check-empty { background:#fee2e2 !important; border-color:#dc2626 !important; }
+
         /* SCROLLBAR PERFEZIONATA */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -934,6 +944,25 @@ html:not(.theme-light) .fixed.inset-0 input[type="date"], html:not(.theme-light)
 #clientsTableBody td:first-child > div { min-width: 0; }
 #clientsTableBody td:first-child .whitespace-normal { overflow-wrap: anywhere; }
 @media (max-width: 700px) { #clientsTableBody td:first-child { min-width: 220px; } }
+
+        /* NEXA: pattern geometrico watermark, volutamente leggero ma percepibile */
+        .nexa-pattern-zone {
+            background-color: transparent !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Cg fill='none' stroke='%23E2FF00' stroke-width='1.5' opacity='.13'%3E%3Cpath d='M150 28 238 78v102l-88 51-88-51V78z'/%3E%3Cpath d='M150 78 193 103v52l-43 25-43-25v-52z'/%3E%3Cpath d='M0 0 150 28 300 0M0 300 150 259 300 300' stroke-opacity='.45'/%3E%3Cpath d='M28 150h54m136 0h54M150 0v28m0 231v41' stroke-opacity='.5'/%3E%3C/g%3E%3C/svg%3E");
+            background-repeat: repeat;
+            background-attachment: local;
+            background-position: 0 0;
+        }
+        /* Light theme: forced pattern on the main content scroll surface, with a more visible blue watermark */
+        html.theme-light main > div.flex-1.nexa-pattern-zone,
+        html.theme-light .nexa-pattern-zone,
+        body.theme-light main > div.flex-1.nexa-pattern-zone,
+        body.theme-light .nexa-pattern-zone {
+            background-color: #f3f6fb !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Cg fill='none' stroke='%232563EB' stroke-width='2.2' opacity='.30'%3E%3Cpath d='M150 28 238 78v102l-88 51-88-51V78z'/%3E%3Cpath d='M150 78 193 103v52l-43 25-43-25v-52z'/%3E%3Cpath d='M0 0 150 28 300 0M0 300 150 259 300 300' stroke-opacity='.65'/%3E%3Cpath d='M28 150h54m136 0h54M150 0v28m0 231v41' stroke-opacity='.7'/%3E%3C/g%3E%3C/svg%3E") !important;
+            background-repeat: repeat !important;
+            background-position: 0 0 !important;
+        }
 </style>
 
 
@@ -1127,7 +1156,7 @@ html:not(.theme-light) .fixed.inset-0 input[type="date"], html:not(.theme-light)
                 </div>
             </header>
 
-            <div class="flex-1 overflow-y-auto p-8 z-10 relative scroll-smooth">
+            <div class="flex-1 overflow-y-auto p-8 z-10 relative scroll-smooth nexa-pattern-zone">
                 
                 <!-- DASHBOARD -->
                 <div id="section-home" class="fade-in space-y-6">
@@ -5318,12 +5347,15 @@ function editTitleDate(polId, titId) {
         // SCADENZARIO TITOLI (LOGICA COLORI + EXPORT PDF)
         // ==========================================
 function getFilteredDeadlines() {
-    const fMo = document.getElementById('filterMonthDeadlines').value; 
+    // Nel focus "Allerta copertura" devono comparire TUTTI i titoli in allerta,
+    // indipendentemente dal mese e dal filtro rate mensili dello scadenzario.
+    const isCoverageAlertFocus = crmOperationalFocus === 'overdueCoverage';
+    const fMo = isCoverageAlertFocus ? '' : (document.getElementById('filterMonthDeadlines').value || '');
     const fPayDate = document.getElementById('filterPayDateDeadlines').value; 
     const fStat = document.getElementById('filterStatusDeadlines').value; 
     const fComp = document.getElementById('filterCompDeadlines').value; 
-    // Recupero il valore del nuovo filtro
-    const fMonthly = document.getElementById('filterMonthlyDeadlines')?.value || 'ALL';
+    // Nel normale scadenzario il default resta "Solo prima rata".
+    const fMonthly = isCoverageAlertFocus ? 'ALL' : (document.getElementById('filterMonthlyDeadlines')?.value || 'ANNUAL_ONLY');
     const fNotice = document.getElementById('filterNoticeDeadlines')?.value || 'ALL'; 
 
     let all = [];
@@ -5368,7 +5400,7 @@ function getFilteredDeadlines() {
             }
 
             // LOGICA NUOVO FILTRO RATE MENSILI (Corretta per rinnovi 13, 25, 37...)
-            if(fMonthly === 'ANNUAL_ONLY' && !['overdue','dueSoon','coverage'].includes(crmOperationalFocus)) {
+            if(fMonthly === 'ANNUAL_ONLY' && !['overdue','overdueCoverage','dueSoon','coverage'].includes(crmOperationalFocus)) {
                 if (Number(p.split) === 12) {
                     const numN = parseInt(t.n);
                     // Controlla se è un numero. Se lo è, verifica che sia 1, 13, 25, 37, ecc.
@@ -5474,7 +5506,7 @@ function getFilteredDeadlines() {
                     <td class="px-6 py-4 text-xs">
                         ${statusIcon}
                     </td>
-                    <td class="px-4 py-4 text-center"><input type="checkbox" disabled ${Array.isArray(t.noticeHistory) && t.noticeHistory.length ? 'checked' : ''} title="${Array.isArray(t.noticeHistory) && t.noticeHistory.length ? 'Avviso registrato' : 'Nessun avviso registrato'}" class="h-4 w-4 accent-emerald-500 cursor-default"></td>
+                    <td class="px-4 py-4 text-center"><span class="notice-check-wrap ${Array.isArray(t.noticeHistory) && t.noticeHistory.length ? 'notice-check-done' : 'notice-check-empty'}" title="${Array.isArray(t.noticeHistory) && t.noticeHistory.length ? 'Cliente avvisato: avviso registrato' : 'Cliente non ancora avvisato'}"><input type="checkbox" disabled ${Array.isArray(t.noticeHistory) && t.noticeHistory.length ? 'checked' : ''} class="notice-check-box"></span></td>
                     <td class="px-6 py-4 text-right space-x-2">
                         ${payBtn}<button onclick=\"shareDeadline(${t.pid}, ${t.id}, 'whatsapp')\" class=\"text-xs text-green-400 hover:text-green-300 ml-2\" title=\"Invia WhatsApp\"><i class=\"fa-brands fa-whatsapp\"></i></button><button onclick=\"shareDeadline(${t.pid}, ${t.id}, 'sms')\" class=\"text-xs text-sky-400 hover:text-sky-300 ml-2\" title=\"Invia SMS\"><i class=\"fa-solid fa-comment-sms\"></i></button><button onclick=\"shareDeadline(${t.pid}, ${t.id}, 'email')\" class=\"text-xs text-slate-300 hover:text-white ml-2\" title=\"Invia Email\"><i class=\"fa-solid fa-envelope\"></i></button><button onclick=\"deleteTitle(${t.pid}, ${t.id})\" class=\"text-xs text-red-400 hover:text-red-300 ml-2\" title=\"Elimina titolo\"><i class=\"fa-solid fa-trash\"></i></button><button onclick=\"openPolicyTitles(${t.pid})\" class=\"text-xs text-slate-500 hover:text-accent ml-2\" title=\"Vedi Dettaglio\"><i class=\"fa-solid fa-eye\"></i></button>
                     </td>
