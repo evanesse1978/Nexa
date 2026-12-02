@@ -4082,6 +4082,20 @@ function getFirstInstallment(p) {
         return da.localeCompare(db) || (Number(a.n || 0) - Number(b.n || 0));
     })[0] || null;
 }
+function syncMonthlySDDAnnualCycle(p, sourceTitle) {
+    // Per tutte le polizze SDD mensili: ogni gruppo di 12 rate rappresenta
+    // una distinta annualità assicurativa (rate 1-12, 13-24, 25-36, ...).
+    if (!p || Number(p.split) !== 12 || !sourceTitle) return false;
+    const ordered = (p.titles || []).filter(t => t && t.dueDate)
+        .slice().sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)) || Number(a.n || 0) - Number(b.n || 0));
+    const sourceIndex = ordered.findIndex(t => String(t.id) === String(sourceTitle.id));
+    if (sourceIndex < 0 || sourceIndex % 12 !== 0) return false;
+    const annualCycle = ordered.slice(sourceIndex, sourceIndex + 12);
+    if (annualCycle.length !== 12) return false;
+    annualCycle.forEach(t => { t.amount = Number(sourceTitle.amount || 0); });
+    return true;
+}
+
 function syncVittoriaMonthlyInstallments(p, sourceTitle, fields) {
     if (!isVittoriaMonthlyPolicy(p)) return false;
     const first = getFirstInstallment(p);
@@ -4112,9 +4126,13 @@ function editTitle(pid, tid){
 
             t.amount = newAmt;
 
-            // Solo per Vittoria con frazionamento mensile: il premio della prima rata
-            // viene riportato automaticamente sulle altre 11 rate.
+            // SDD mensile: l'importo della prima rata di ciascuna annualità
+            // viene copiato sulle successive 11 rate della stessa annualità.
+            const syncedAnnualCycle = syncMonthlySDDAnnualCycle(p, t);
+            // Mantiene anche la precedente gestione specifica Vittoria.
             if (isVittoriaMonthlyPolicy(p) && syncVittoriaMonthlyInstallments(p, t, {amount:true, commission:false})) {
+                p.annualPremium = parseFloat((newAmt * 12).toFixed(2));
+            } else if (syncedAnnualCycle) {
                 p.annualPremium = parseFloat((newAmt * 12).toFixed(2));
             } else if(Number(p.annualPremium || 0) === 0) {
                 p.annualPremium = newAmt;
