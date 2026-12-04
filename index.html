@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#b9f06a">
 
     <meta name="application-name" content="NEXA CRM Assicurativo">
-    <title>NEXA CRM Professionale v57 | Consultazione polizze dalla scheda cliente</title>
+    <title>NEXA CRM Professionale v70 | Consultazione polizze dalla scheda cliente</title>
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script>
@@ -2908,6 +2908,21 @@ function sendBirthdayWishes(name, phone, email, channel) {
             updateCRMFocusBanners();
         }
 
+        // Giorni di extracopertura: 30 giorni per Vittoria Assicurazioni
+        // e per tutte le polizze del ramo Vita, indipendentemente dalla compagnia.
+        // Per gli altri rami e le altre compagnie resta valida la regola standard di 15 giorni.
+        function getTitleExtraCoverageDays(policyOrCompany){
+            const company = typeof policyOrCompany === 'string'
+                ? policyOrCompany
+                : (policyOrCompany?.company || '');
+            const ramo = typeof policyOrCompany === 'string'
+                ? ''
+                : String(policyOrCompany?.ramo || '').trim().toUpperCase();
+            const isVita = ramo === 'VITA' || ramo.includes('VITA');
+            const isVittoria = String(company).trim().toUpperCase().includes('VITTORIA');
+            return (isVittoria || isVita) ? 30 : 15;
+        }
+
         function updateCRMOperationalPanel(){
             const today = new Date();
             today.setHours(0,0,0,0);
@@ -2924,7 +2939,7 @@ function sendBirthdayWishes(name, phone, email, channel) {
                     const due = String(t.dueDate).slice(0,10);
                     const dueDate = new Date(due + 'T00:00:00');
                     const endCoverage = new Date(dueDate);
-                    endCoverage.setDate(endCoverage.getDate() + 15);
+                    endCoverage.setDate(endCoverage.getDate() + getTitleExtraCoverageDays(p));
                     endCoverage.setHours(0,0,0,0);
                     const diffDays = Math.ceil((endCoverage - today) / (1000 * 60 * 60 * 24));
                     // Un solo conteggio per titolo: arretrato oppure in allerta copertura.
@@ -5403,7 +5418,7 @@ function getFilteredDeadlines() {
                 const sevenDays = new Date(today); sevenDays.setDate(sevenDays.getDate() + 7);
                 if (crmOperationalFocus === 'overdue' && !(due < today)) return;
                 if (crmOperationalFocus === 'overdueCoverage') {
-                    const endCoverage = new Date(due); endCoverage.setDate(endCoverage.getDate() + 15);
+                    const endCoverage = new Date(due); endCoverage.setDate(endCoverage.getDate() + getTitleExtraCoverageDays(p));
                     const diffDays = Math.ceil((endCoverage - today) / (1000 * 60 * 60 * 24));
                     if (!(due < today || (diffDays <= 5 && diffDays >= -30))) return;
                 }
@@ -5411,7 +5426,7 @@ function getFilteredDeadlines() {
                 if (crmOperationalFocus === 'coverage') {
                     const policy = policies.find(x => String(x.id) === String(p.id));
                     if (!policy || (policy.status !== 'ATTIVA' && policy.status !== 'SOSPESA')) return;
-                    const endCoverage = new Date(due); endCoverage.setDate(endCoverage.getDate() + 15);
+                    const endCoverage = new Date(due); endCoverage.setDate(endCoverage.getDate() + getTitleExtraCoverageDays(policy));
                     const diffDays = Math.ceil((endCoverage - today) / (1000 * 60 * 60 * 24));
                     if (!(diffDays <= 5 && diffDays >= -30)) return;
                 }
@@ -5487,10 +5502,10 @@ function getFilteredDeadlines() {
                     if(t.sddPendingConfirmation && Number(policies.find(p=>String(p.id)===String(t.pid))?.split) === 12){
                         rowClass = "row-warning";
                         statusIcon = '<span class="text-amber-400 font-bold"><i class="fa-solid fa-circle-exclamation"></i> SDD DA CONFERMARE</span>';
-                    } else if (diffDays > 15) {
+                    } else if (diffDays > getTitleExtraCoverageDays(policies.find(p => String(p.id) === String(t.pid)))) {
                         rowClass = "row-expired";
                         statusIcon = '<span class="text-red-500 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> SCADUTO</span>';
-                    } else if (diffDays >= -5 && diffDays <= 15) {
+                    } else if (diffDays >= -5 && diffDays <= getTitleExtraCoverageDays(policies.find(p => String(p.id) === String(t.pid)))) {
                         rowClass = "row-warning";
                         statusIcon = '<span class="text-yellow-500 font-bold"><i class="fa-regular fa-clock"></i> IN SCADENZA</span>';
                     } else {
